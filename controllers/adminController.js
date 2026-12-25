@@ -1,56 +1,37 @@
-const db = require("../db");
 const bcrypt = require("bcrypt");
+const database = require("../db");
 const jwt = require("jsonwebtoken");
 
-const SECRET = process.env.JWT_SECRET;
-
-// Create Admin
-const createAdmin = async (req, res) => {
-  const { email, password } = req.body;
-
+async function loginAdmin(req, res, next) {
   try {
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    db.run(
-      "INSERT INTO admins (email, password) VALUES (?, ?)",
-      [email, hashedPassword],
-      function (err) {
-        if (err) return res.status(500).send("Admin already exists");
-        res.send("✅ Admin Created");
-      }
-    );
-  } catch (error) {
-    res.status(500).send(error.message);
-  }
-};
-
-// Login Admin
-const loginAdmin = (req, res) => {
-  const { email, password } = req.body;
-
-  db.get(
-    "SELECT * FROM admins WHERE email = ?",
-    [email],
-    async (err, user) => {
-      if (err) return res.status(500).send(err.message);
-      if (!user) return res.status(400).send("Invalid Email");
-
-      const isMatch = await bcrypt.compare(password, user.password);
-
-      if (!isMatch) return res.status(400).send("Wrong Password");
-
-      const token = jwt.sign(
-        { id: user.id, email: user.email },
-        SECRET,
-        { expiresIn: "1d" }
+    const user = await new Promise((resolve, reject) => {
+      database.get(
+        "SELECT * FROM admins WHERE email = ?",
+        [req.body.email],
+        (error, row) => {
+          if (error) return reject(error);
+          resolve(row);
+        }
       );
+    });
 
-      res.json({
-        message: "Login Successful",
-        token,
-      });
+    if (!user || !(await bcrypt.compare(req.body.password, user.password))) {
+      return res.status(401).json({ message: "Invalid email or password." });
     }
-  );
-};
 
-module.exports = { createAdmin, loginAdmin };
+    const token = jwt.sign(
+      { id: user.id, email: user.email },
+      process.env.JWT_SECRET,
+      { expiresIn: "1d", algorithm: "HS256" }
+    );
+
+    return res.json({
+      message: "Login Successful",
+      token,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+module.exports = { loginAdmin };

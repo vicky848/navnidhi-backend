@@ -1,30 +1,43 @@
-const db = require("../db");
+const database = require("../db");
 
-const addContact = (req, res) => {
+function addContact(req, res) {
   const { name, mobile_number, message } = req.body;
 
-  db.run(
+  database.run(
     "INSERT INTO contacts (name, mobile_number, message) VALUES (?, ?, ?)",
-    [name, mobile_number, message],
-    function (err) {
-      if (err) return res.status(500).send(err.message);
-      res.send("✅ Message Saved");
+    [name, mobile_number, message || ""],
+    (error) => {
+      if (error) {
+        console.error("Contact insert failed:", error.message);
+        return res.status(500).send("Unable to save contact message.");
+      }
+      return res.status(200).send("✅ Message Saved");
     }
   );
-};
+}
 
-const getContacts = (req, res) => {
-  db.all("SELECT * FROM contacts ORDER BY id DESC", [], (err, rows) => {
-    if (err) return res.status(500).send(err.message);
-    res.json(rows);
+function getContacts(req, res) {
+  database.all("SELECT * FROM contacts ORDER BY id DESC", [], (error, rows) => {
+    if (error) {
+      console.error("Contact query failed:", error.message);
+      return res.status(500).send("Unable to retrieve contact messages.");
+    }
+    return res.json(rows);
   });
-};
+}
 
-const deleteContact = (req, res) => {
-  db.run("DELETE FROM contacts WHERE id = ?", [req.params.id], function (err) {
-    if (err) return res.status(500).send(err.message);
-    res.send("🗑️ Deleted");
-  });
-};
+function deleteContact(req, res) {
+  database.run(
+    "DELETE FROM contacts WHERE id = ?",
+    [req.params.id],
+    (error) => {
+      if (error) {
+        console.error("Contact delete failed:", error.message);
+        return res.status(500).send("Unable to delete contact message.");
+      }
+      return res.send("🗑️ Deleted");
+    }
+  );
+}
 
 module.exports = { addContact, getContacts, deleteContact };

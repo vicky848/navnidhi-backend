@@ -1,7 +1,6 @@
-const db = require("../db");
+const database = require("../db");
 
-// Add Admission
-const addAdmission = (req, res) => {
+function addAdmission(req, res) {
   const {
     child_name,
     age,
@@ -12,14 +11,10 @@ const addAdmission = (req, res) => {
     address,
   } = req.body;
 
-  const query = `
-    INSERT INTO admissions 
-    (child_name, age, gender, disability_type, parent_name, mobile_number, address)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `;
-
-  db.run(
-    query,
+  database.run(
+    `INSERT INTO admissions
+      (child_name, age, gender, disability_type, parent_name, mobile_number, address)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
     [
       child_name,
       age,
@@ -27,29 +22,40 @@ const addAdmission = (req, res) => {
       disability_type,
       parent_name,
       mobile_number,
-      address,
+      address || "",
     ],
-    function (err) {
-      if (err) return res.status(500).send(err.message);
-      res.send("✅ Admission Added");
+    (error) => {
+      if (error) {
+        console.error("Admission insert failed:", error.message);
+        return res.status(500).send("Unable to save admission.");
+      }
+      return res.status(200).send("✅ Admission Added");
     }
   );
-};
+}
 
-// Get All
-const getAdmissions = (req, res) => {
-  db.all("SELECT * FROM admissions ORDER BY id DESC", [], (err, rows) => {
-    if (err) return res.status(500).send(err.message);
-    res.json(rows);
+function getAdmissions(req, res) {
+  database.all("SELECT * FROM admissions ORDER BY id DESC", [], (error, rows) => {
+    if (error) {
+      console.error("Admission query failed:", error.message);
+      return res.status(500).send("Unable to retrieve admissions.");
+    }
+    return res.json(rows);
   });
-};
+}
 
-// Delete
-const deleteAdmission = (req, res) => {
-  db.run("DELETE FROM admissions WHERE id = ?", [req.params.id], function (err) {
-    if (err) return res.status(500).send(err.message);
-    res.send("🗑️ Deleted");
-  });
-};
+function deleteAdmission(req, res) {
+  database.run(
+    "DELETE FROM admissions WHERE id = ?",
+    [req.params.id],
+    (error) => {
+      if (error) {
+        console.error("Admission delete failed:", error.message);
+        return res.status(500).send("Unable to delete admission.");
+      }
+      return res.send("🗑️ Deleted");
+    }
+  );
+}
 
 module.exports = { addAdmission, getAdmissions, deleteAdmission };
